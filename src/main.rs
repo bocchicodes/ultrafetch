@@ -12,6 +12,7 @@ use icons::IconEngine;
 use logos::{get_logo, visible_width};
 use std::env;
 use std::io::{self, Write};
+use std::process::Command;
 use std::time::Duration;
 use sys_probe::SysInfo;
 use sysinfo::System;
@@ -21,6 +22,27 @@ struct CliArgs {
     live: bool,
     logo_override: Option<String>,
     ascii_icons: bool,
+}
+
+fn run_update() {
+    println!("Updating ultrafetch from GitHub...");
+    let status = Command::new("cargo")
+        .args([
+            "install",
+            "--git",
+            "https://github.com/bocchicodes/ultrafetch.git",
+            "--force",
+        ])
+        .status();
+
+    match status {
+        Ok(s) if s.success() => println!("ultrafetch updated successfully!"),
+        Ok(_) => eprintln!("Update failed. Check the output above for details."),
+        Err(e) => eprintln!(
+            "Could not run cargo ({}). Make sure Rust/Cargo is installed.",
+            e
+        ),
+    }
 }
 
 fn parse_args() -> CliArgs {
@@ -41,9 +63,13 @@ fn parse_args() -> CliArgs {
             }
             "--ascii-icons" => args.ascii_icons = true,
             "--logo" => args.logo_override = it.next(),
+            "--update" => {
+                run_update();
+                std::process::exit(0);
+            }
             "-h" | "--help" => {
                 println!(
-                    "ultrafetch v1.0.0\n\nUSAGE:\n  ultrafetch [OPTIONS]\n\nOPTIONS:\n  -f, --fullscreen    Display centered in fullscreen alternate screen\n  -l, --live          Fullscreen dashboard with 1-second live CPU/RAM refresh\n      --logo <NAME>   Force logo (arch, ubuntu, debian, fedora, linuxmint, manjaro, nixos, opensuse, kali, alpine, gentoo, freebsd, linux, macos, windows, ultrafetch)\n      --ascii-icons   Use color-coded ASCII badges instead of Nerd Font glyphs\n  -h, --help          Show this help message"
+                    "ultrafetch v1.0.0\n\nUSAGE:\n  ultrafetch [OPTIONS]\n\nOPTIONS:\n  -f, --fullscreen    Display centered in fullscreen alternate screen\n  -l, --live          Fullscreen dashboard with 1-second live CPU/RAM refresh\n      --logo <NAME>   Force logo (arch, ubuntu, debian, fedora, linuxmint, manjaro, nixos, opensuse, kali, alpine, gentoo, freebsd, linux, macos, windows, ultrafetch)\n      --ascii-icons   Use color-coded ASCII badges instead of Nerd Font glyphs\n      --update        Update ultrafetch to the latest version from GitHub\n  -h, --help          Show this help message"
                 );
                 std::process::exit(0);
             }
@@ -62,7 +88,12 @@ fn progress_bar(pct: f64, width: usize) -> String {
     } else {
         "\x1b[38;2;0;240;170m"
     };
-    format!("{}{}\x1b[38;2;70;75;90m{}\x1b[0m", color, "█".repeat(filled), "░".repeat(width - filled))
+    format!(
+        "{}{}\x1b[38;2;70;75;90m{}\x1b[0m",
+        color,
+        "█".repeat(filled),
+        "░".repeat(width - filled)
+    )
 }
 
 fn build_frame(info: &SysInfo, ic: &IconEngine, logo: &[String], zoom: i32) -> Vec<String> {
