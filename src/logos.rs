@@ -1,3 +1,22 @@
+pub const SUPPORTED_LOGOS: &[&str] = &[
+    "arch",
+    "ubuntu",
+    "debian",
+    "fedora",
+    "linuxmint",
+    "manjaro",
+    "nixos",
+    "opensuse",
+    "kali",
+    "alpine",
+    "gentoo",
+    "freebsd",
+    "linux",
+    "macos",
+    "windows",
+    "ultrafetch",
+];
+
 fn gradient_logo(lines: &[&str], top: (u8, u8, u8), bot: (u8, u8, u8)) -> Vec<String> {
     let total = lines.len().max(2) - 1;
     lines
@@ -83,7 +102,7 @@ pub fn get_logo(name: &str) -> Vec<String> {
             ":cccccccccccccccccccccccccccc:'.      ",
             ".:cccccccccccccccccccccc:;,..         ",
         ], (90, 175, 255), (40, 75, 210)),
-"linuxmint" | "mint" => gradient_logo(&[
+        "linuxmint" | "mint" => gradient_logo(&[
             "            ██████████            ",
             "        ██████████████████        ",
             "      ██████████████████████      ",
@@ -304,7 +323,9 @@ pub fn visible_width(s: &str) -> usize {
             while i < bytes.len() && !(0x40..=0x7e).contains(&bytes[i]) {
                 i += 1;
             }
-            i += 1;
+            if i < bytes.len() {
+                i += 1;
+            }
         } else {
             let ch = s[i..].chars().next().unwrap();
             i += ch.len_utf8();
