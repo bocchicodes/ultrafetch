@@ -13,7 +13,7 @@
 
 <br />
 
-![ultrafetch demo](demo.gif)
+![ultrafetch demo](demo-alpha.gif)
 
 </div>
 
