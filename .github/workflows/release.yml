@@ -70,7 +70,7 @@ jobs:
           cp "target/${{ matrix.target }}/release/ultrafetch" "$PKG_DIR/usr/bin/ultrafetch"
           chmod 755 "$PKG_DIR/usr/bin/ultrafetch"
           cp LICENSE README.md "$PKG_DIR/usr/share/doc/ultrafetch/"
-          cat <<EOF> "$PKG_DIR/DEBIAN/control"
+          cat <<EOF > "$PKG_DIR/DEBIAN/control"
           Package: ultrafetch
           Version: ${VERSION}
           Section: utils
@@ -93,7 +93,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           cp "target/${{ matrix.target }}/release/ultrafetch" rpmbuild/SOURCES/ultrafetch
           cp LICENSE README.md rpmbuild/SOURCES/
-          cat <<EOF> rpmbuild/SPECS/ultrafetch.spec
+          cat <<EOF > rpmbuild/SPECS/ultrafetch.spec
           %global debug_package %{nil}
 
           Name:           ultrafetch
