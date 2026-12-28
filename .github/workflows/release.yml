@@ -48,8 +48,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          VERSION="${GITHUB_REF_NAME#v}"
-          RPM_VERSION="${VERSION//-/\~}"
+          $version = $env:GITHUB_REF_NAME
+          $archive = "dist/ultrafetch-$version-${{ matrix.target }}.zip"
           Compress-Archive -Path "target/${{ matrix.target }}/release/ultrafetch.exe" -DestinationPath $archive
 
       - name: Package Unix archive
@@ -91,13 +91,14 @@ jobs:
           sudo apt-get update && sudo apt-get install -y rpm
           mkdir -p dist rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
           VERSION="${GITHUB_REF_NAME#v}"
+          RPM_VERSION="${VERSION//-/\~}"
           cp "target/${{ matrix.target }}/release/ultrafetch" rpmbuild/SOURCES/ultrafetch
           cp LICENSE README.md rpmbuild/SOURCES/
           cat <<EOF > rpmbuild/SPECS/ultrafetch.spec
           %global debug_package %{nil}
 
           Name:           ultrafetch
-          Version:        ${VERSION}
+          Version:        ${RPM_VERSION}
           Release:        1%{?dist}
           Summary:        Fast, cross-platform Rust system fetch tool
           License:        MIT
@@ -118,7 +119,7 @@ jobs:
           %{_bindir}/ultrafetch
           EOF
           rpmbuild --define "_topdir $(pwd)/rpmbuild" --define "dist %{nil}" -bb rpmbuild/SPECS/ultrafetch.spec
-          cp rpmbuild/RPMS/x86_64/ultrafetch-${RPM_VERSION}-1.x86_64.rpm dist/
+          cp "rpmbuild/RPMS/x86_64/ultrafetch-${RPM_VERSION}-1.x86_64.rpm" dist/
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
@@ -142,3 +143,4 @@ jobs:
         with:
           files: artifacts/*
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
