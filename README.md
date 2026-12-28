@@ -18,3 +18,36 @@ Download the latest archive or `.deb` package from [GitHub Releases](https://git
 - **Windows (WinGet):**
   ```powershell
   winget install bocchicodes.ultrafetch
+Debian / Ubuntu / Linux Mint:
+
+Bash
+sudo apt install ./ultrafetch_<version>_amd64.deb
+Linux / macOS / Windows Portable: Extract the .tar.gz or .zip and place ultrafetch in your PATH.
+
+Build from Source (Rust & Cargo)
+Bash
+git clone https://github.com/bocchicodes/ultrafetch.git
+cd ultrafetch
+cargo install --path .
+Usage
+Bash
+ultrafetch                   # Standard inline fetch with accurate CPU%
+ultrafetch --fast            # Instant one-shot fetch (skips ~200ms CPU% sample)
+ultrafetch --fullscreen      # Centered fullscreen mode (Ctrl+Up/Down to resize)
+ultrafetch --live            # Live 1-second updating dashboard
+ultrafetch --logo arch       # Override the detected OS logo
+ultrafetch --ascii-icons     # Use color-coded ASCII badges instead of Nerd Font glyphs
+ultrafetch --update          # Update to the latest GitHub Release
+ultrafetch --version         # Show installed version
+
+---
+
+### Apply & Verify Inside `ultrafetch-main`
+After saving those files inside `C:\Users\aless\Documents\ultrafetch-main`:
+
+```powershell
+cargo install --path . --force
+ultrafetch --version
+ultrafetch --fast
+ultrafetch
+ultrafetch --update
