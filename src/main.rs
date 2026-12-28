@@ -255,6 +255,11 @@ fn main() -> io::Result<()> {
     let mut sys = System::new();
     sys.refresh_cpu_all();
     sys.refresh_memory();
+
+    // Give sysinfo a brief window to measure real CPU delta on one-shot mode
+    std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
+    sys.refresh_cpu_usage();
+
     let mut info = SysInfo::collect(&mut sys);
     let ic = IconEngine::new(args.ascii_icons);
     let logo = get_logo(args.logo_override.as_deref().unwrap_or(&info.distro_id));
