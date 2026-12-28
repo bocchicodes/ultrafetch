@@ -9,7 +9,7 @@ repository = "https://github.com/bocchicodes/ultrafetch"
 [dependencies]
 crossterm = "0.28"
 sysinfo = "0.32"
-self_update = { version = "1.4", features = ["archive-tar", "archive-zip", "compression-flate2", "compression-zip-deflate"] }
+self_update = { version = "1.4", features = ["archive-tar", "archive-zip", "compression-tar-gz", "compression-zip-deflate"] }
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.52"
