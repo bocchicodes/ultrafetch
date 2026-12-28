@@ -112,11 +112,13 @@ jobs:
 
           %install
           install -D -m 0755 %{_sourcedir}/ultrafetch %{buildroot}%{_bindir}/ultrafetch
+          install -D -m 0644 %{_sourcedir}/LICENSE %{buildroot}%{_licensedir}/%{name}/LICENSE
+          install -D -m 0644 %{_sourcedir}/README.md %{buildroot}%{_docdir}/%{name}/README.md
 
           %files
-          %license %{_sourcedir}/LICENSE
-          %doc %{_sourcedir}/README.md
           %{_bindir}/ultrafetch
+          %license %{_licensedir}/%{name}/LICENSE
+          %doc %{_docdir}/%{name}/README.md
           EOF
           rpmbuild --define "_topdir $(pwd)/rpmbuild" --define "dist %{nil}" -bb rpmbuild/SPECS/ultrafetch.spec
           cp "rpmbuild/RPMS/x86_64/ultrafetch-${RPM_VERSION}-1.x86_64.rpm" dist/
