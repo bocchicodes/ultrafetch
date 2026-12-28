@@ -48,8 +48,8 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $version = $env:GITHUB_REF_NAME
-          $archive = "dist/ultrafetch-$version-${{ matrix.target }}.zip"
+          VERSION="${GITHUB_REF_NAME#v}"
+          RPM_VERSION="${VERSION//-/\~}"
           Compress-Archive -Path "target/${{ matrix.target }}/release/ultrafetch.exe" -DestinationPath $archive
 
       - name: Package Unix archive
