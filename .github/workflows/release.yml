@@ -90,7 +90,41 @@ jobs:
         with:
           name: dist-${{ matrix.target }}
           path: dist/*
+          - name: Package Fedora/RHEL (.rpm) archive
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: |
+          sudo apt-get update && sudo apt-get install -y rpm
+          mkdir -p dist rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          VERSION="${GITHUB_REF_NAME#v}"
+          cp "target/${{ matrix.target }}/release/ultrafetch" rpmbuild/SOURCES/ultrafetch
+          cp LICENSE README.md rpmbuild/SOURCES/
+          cat <<EOF> rpmbuild/SPECS/ultrafetch.spec
+          %global debug_package %{nil}
 
+          Name:           ultrafetch
+          Version:        ${VERSION}
+          Release:        1%{?dist}
+          Summary:        Fast, cross-platform Rust system fetch tool
+          License:        MIT
+          URL:            https://github.com/bocchicodes/ultrafetch
+          BuildArch:      x86_64
+
+          %description
+          A fast, lightweight, cross-platform system fetch tool written in Rust,
+          featuring 24-bit TrueColor gradient OS logos, brand-colored hardware icons,
+          a live 1-second dashboard, and a fullscreen zoomable layout.
+
+          %install
+          install -D -m 0755 %{_sourcedir}/ultrafetch %{buildroot}%{_bindir}/ultrafetch
+
+          %files
+          %license %{_sourcedir}/LICENSE
+          %doc %{_sourcedir}/README.md
+          %{_bindir}/ultrafetch
+          EOF
+          rpmbuild --define "_topdir $(pwd)/rpmbuild" --define "dist %{nil}" -bb rpmbuild/SPECS/ultrafetch.spec
+          cp rpmbuild/RPMS/x86_64/ultrafetch-${VERSION}-1.x86_64.rpm dist/
+  
   release:
     name: Publish GitHub Release
     needs: build
