@@ -24,25 +24,32 @@ struct CliArgs {
     ascii_icons: bool,
 }
 
-fn has_cargo() -> bool {
-    Command::new("cargo")
-        .arg("--version")
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status()
-        .is_ok_and(|s| s.success())
-}
-
 fn run_update() {
-    if !has_cargo() {
-        println!("Cargo is not installed on this system (that's okay!).");
-        println!("If you installed ultrafetch as a standalone binary or via a package manager, update using:");
-        println!("  • Windows (WinGet):  winget upgrade bocchicodes.ultrafetch");
-        println!("  • Debian / Ubuntu:   Download the latest .deb from GitHub Releases and run:");
-        println!("                       sudo apt install ./ultrafetch_<version>_amd64.deb");
-        println!("  • All platforms:     https://github.com/bocchicodes/ultrafetch/releases/latest");
-        return;
+    println!("Checking GitHub for updates (current: v{})...", env!("CARGO_PKG_VERSION"));
+
+    let status = self_update::backends::github::Update::configure()
+        .repo_owner("bocchicodes")
+        .repo_name("ultrafetch")
+        .bin_name("ultrafetch")
+        .show_download_progress(true)
+        .current_version(env!("CARGO_PKG_VERSION"))
+        .build()
+        .and_then(|u| u.update());
+
+    match status {
+        Ok(s) if s.updated() => {
+            println!("Updated ultrafetch to v{}!", s.version());
+        }
+        Ok(_) => {
+            println!("ultrafetch is already up to date (v{}).", env!("CARGO_PKG_VERSION"));
+        }
+        Err(e) => {
+            eprintln!("Update failed: {}", e);
+            eprintln!("You can also download the latest release at:");
+            eprintln!("  https://github.com/bocchicodes/ultrafetch/releases/latest");
+        }
     }
+}
 
     println!("Updating ultrafetch from GitHub via Cargo...");
     let status = Command::new("cargo")
