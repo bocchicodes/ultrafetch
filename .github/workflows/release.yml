@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Build ${{ matrix.target }}
+    name: Build (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -18,19 +18,17 @@ jobs:
         include:
           - os: windows-latest
             target: x86_64-pc-windows-msvc
-            archive: zip
-            ext: .exe
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            archive: tar.gz
-            ext: ""
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+          - os: macos-latest
+            target: x86_64-apple-darwin
           - os: macos-latest
             target: aarch64-apple-darwin
-            archive: tar.gz
-            ext: ""
 
     steps:
-      - name: Checkout code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Install Rust toolchain
@@ -38,23 +36,27 @@ jobs:
         with:
           targets: ${{ matrix.target }}
 
+      - name: Install musl tools (Linux musl only)
+        if: matrix.target == 'x86_64-unknown-linux-musl'
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+
       - name: Build release binary
         run: cargo build --release --target ${{ matrix.target }}
 
       - name: Package Windows archive
-        if: matrix.archive == 'zip'
+        if: matrix.os == 'windows-latest'
         shell: pwsh
         run: |
-          $dir = "target/${{ matrix.target }}/release"
-          $name = "ultrafetch-${{ github.ref_name }}-${{ matrix.target }}.zip"
-          Compress-Archive -Path "$dir/ultrafetch.exe", "LICENSE", "README.md" -DestinationPath $name
+          $version = $env:GITHUB_REF_NAME
+          $archive = "ultrafetch-$version-${{ matrix.target }}.zip"
+          Compress-Archive -Path "target/${{ matrix.target }}/release/ultrafetch.exe" -DestinationPath $archive
 
       - name: Package Unix archive
-        if: matrix.archive == 'tar.gz'
+        if: matrix.os != 'windows-latest'
         run: |
-          name="ultrafetch-${{ github.ref_name }}-${{ matrix.target }}.tar.gz"
-          cp "target/${{ matrix.target }}/release/ultrafetch" .
-          tar -czf "$name" ultrafetch LICENSE README.md
+          VERSION="${GITHUB_REF_NAME}"
+          ARCHIVE="ultrafetch-${VERSION}-${{ matrix.target }}.tar.gz"
+          tar -czf "$ARCHIVE" -C "target/${{ matrix.target }}/release" ultrafetch
 
       - name: Package Debian (.deb) archive
         if: matrix.target == 'x86_64-unknown-linux-gnu'
