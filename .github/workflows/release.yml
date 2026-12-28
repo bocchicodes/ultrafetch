@@ -118,7 +118,7 @@ jobs:
           %{_bindir}/ultrafetch
           EOF
           rpmbuild --define "_topdir $(pwd)/rpmbuild" --define "dist %{nil}" -bb rpmbuild/SPECS/ultrafetch.spec
-          cp rpmbuild/RPMS/x86_64/ultrafetch-${VERSION}-1.x86_64.rpm dist/
+          cp rpmbuild/RPMS/x86_64/ultrafetch-${RPM_VERSION}-1.x86_64.rpm dist/
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
