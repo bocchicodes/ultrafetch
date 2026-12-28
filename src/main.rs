@@ -24,8 +24,27 @@ struct CliArgs {
     ascii_icons: bool,
 }
 
+fn has_cargo() -> bool {
+    Command::new("cargo")
+        .arg("--version")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|s| s.success())
+}
+
 fn run_update() {
-    println!("Updating ultrafetch from GitHub...");
+    if !has_cargo() {
+        println!("Cargo is not installed on this system (that's okay!).");
+        println!("If you installed ultrafetch as a standalone binary or via a package manager, update using:");
+        println!("  • Windows (WinGet):  winget upgrade bocchicodes.ultrafetch");
+        println!("  • Debian / Ubuntu:   Download the latest .deb from GitHub Releases and run:");
+        println!("                       sudo apt install ./ultrafetch_<version>_amd64.deb");
+        println!("  • All platforms:     https://github.com/bocchicodes/ultrafetch/releases/latest");
+        return;
+    }
+
+    println!("Updating ultrafetch from GitHub via Cargo...");
     let status = Command::new("cargo")
         .args([
             "install",
@@ -38,10 +57,7 @@ fn run_update() {
     match status {
         Ok(s) if s.success() => println!("ultrafetch updated successfully!"),
         Ok(_) => eprintln!("Update failed. Check the output above for details."),
-        Err(e) => eprintln!(
-            "Could not run cargo ({}). Make sure Rust/Cargo is installed.",
-            e
-        ),
+        Err(e) => eprintln!("Could not run cargo ({}).", e),
     }
 }
 
@@ -240,7 +256,7 @@ fn run_fullscreen(sys: &mut System, info: &mut SysInfo, ic: &IconEngine, logo: &
 
 fn main() -> io::Result<()> {
     let args = parse_args();
-    let mut sys = System::new_all();
+    let mut sys = System::new();
     let mut info = SysInfo::collect(&mut sys);
     let ic = IconEngine::new(args.ascii_icons);
     let logo = get_logo(args.logo_override.as_deref().unwrap_or(&info.distro_id));
