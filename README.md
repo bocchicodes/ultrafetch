@@ -58,6 +58,12 @@ Download the latest `.deb` from [GitHub Releases](https://github.com/bocchicodes
 sudo apt install ./ultrafetch_<version>_amd64.deb
 ```
 
+### Fedora / Nobara / Bazzite / RHEL (`.rpm`)
+Download the latest `.rpm` from [GitHub Releases](https://github.com/bocchicodes/ultrafetch/releases/latest) and install it with `dnf`:
+```bash
+sudo dnf install ./ultrafetch-<version>-1.x86_64.rpm
+```
+
 ### Portable Binaries (Windows, Linux, macOS)
 No Rust or package manager needed:
 1. Download the archive for your platform from [GitHub Releases](https://github.com/bocchicodes/ultrafetch/releases/latest):
