@@ -5,7 +5,7 @@ mod sys_probe;
 use crossterm::{
     cursor::{Hide, MoveTo, Show},
     event::{self, Event, KeyCode, KeyEventKind, KeyModifiers},
-    execute,
+    execute, queue,
     terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen},
 };
 use icons::IconEngine;
@@ -38,7 +38,7 @@ fn run_update() -> i32 {
         .and_then(|u| u.update());
 
     match status {
-        Ok(s) if s.updated() => {
+        Ok(s) if s.is_updated() => {
             println!("Updated ultrafetch to v{}!", s.version());
             0
         }
@@ -53,6 +53,7 @@ fn run_update() -> i32 {
                 eprintln!("Hint: If installed via a package manager, update using:");
                 eprintln!("  • Windows (WinGet): winget upgrade bocchicodes.ultrafetch");
                 eprintln!("  • Debian / Ubuntu:  sudo apt install ./ultrafetch_<version>_amd64.deb");
+                eprintln!("  • Fedora / RHEL:    sudo dnf install ./ultrafetch-<version>-1.x86_64.rpm");
             }
             eprintln!("Manual downloads: https://github.com/bocchicodes/ultrafetch/releases/latest");
             1
@@ -219,6 +220,7 @@ fn draw_fullscreen(
     lines: &[String],
     live: bool,
     zoom: i32,
+    full_clear: bool,
 ) -> io::Result<()> {
     let (cols, rows) = terminal::size()?;
     let (cols, rows) = (cols as usize, rows as usize);
@@ -226,27 +228,32 @@ fn draw_fullscreen(
     let top_pad = rows.saturating_sub(lines.len() + 2) / 2;
     let left_pad = cols.saturating_sub(max_w) / 2;
 
-    execute!(stdout, Clear(ClearType::All))?;
+    // Begin synchronized update to prevent partial-frame tearing
+    write!(stdout, "\x1b[?2026h")?;
+
+    if full_clear {
+        queue!(stdout, Clear(ClearType::All))?;
+    }
 
     if zoom >= 1 && left_pad >= 2 && top_pad >= 1 {
         let box_w = (max_w + zoom.min(4) as usize * 2).min(cols.saturating_sub(2));
         let (bx, by) = (cols.saturating_sub(box_w + 2) / 2, top_pad.saturating_sub(1));
         let bc = "\x1b[38;2;0;220;200m";
 
-        execute!(stdout, MoveTo(bx as u16, by as u16))?;
+        queue!(stdout, MoveTo(bx as u16, by as u16))?;
         write!(stdout, "{}╭{}╮\x1b[0m", bc, "─".repeat(box_w))?;
         for r in 0..lines.len() {
             let y = by + 1 + r;
             if y < rows.saturating_sub(1) {
-                execute!(stdout, MoveTo(bx as u16, y as u16))?;
+                queue!(stdout, MoveTo(bx as u16, y as u16))?;
                 write!(stdout, "{}│\x1b[0m", bc)?;
-                execute!(stdout, MoveTo((bx + box_w + 1) as u16, y as u16))?;
+                queue!(stdout, MoveTo((bx + box_w + 1) as u16, y as u16))?;
                 write!(stdout, "{}│\x1b[0m", bc)?;
             }
         }
         let bot_y = by + 1 + lines.len();
         if bot_y < rows.saturating_sub(1) {
-            execute!(stdout, MoveTo(bx as u16, bot_y as u16))?;
+            queue!(stdout, MoveTo(bx as u16, bot_y as u16))?;
             write!(stdout, "{}╰{}╯\x1b[0m", bc, "─".repeat(box_w))?;
         }
     }
@@ -254,8 +261,13 @@ fn draw_fullscreen(
     for (idx, line) in lines.iter().enumerate() {
         let y = top_pad + idx;
         if y < rows.saturating_sub(1) {
-            execute!(stdout, MoveTo(left_pad as u16, y as u16))?;
-            write!(stdout, "{}", line)?;
+            queue!(stdout, MoveTo(left_pad as u16, y as u16))?;
+            if zoom >= 1 {
+                write!(stdout, "{}", line)?;
+            } else {
+                // Erase trailing leftover characters if a value gets shorter
+                write!(stdout, "{}\x1b[K", line)?;
+            }
         }
     }
 
@@ -265,8 +277,8 @@ fn draw_fullscreen(
         mode, zoom
     );
     let footer_x = cols.saturating_sub(visible_width(&footer)) / 2;
-    execute!(stdout, MoveTo(footer_x as u16, rows.saturating_sub(1) as u16))?;
-    write!(stdout, "\x1b[38;2;120;130;150m{}\x1b[0m", footer)?;
+    queue!(stdout, MoveTo(footer_x as u16, rows.saturating_sub(1) as u16))?;
+    write!(stdout, "\x1b[38;2;120;130;150m{}\x1b[0m\x1b[?2026l", footer)?;
     stdout.flush()
 }
 
@@ -284,7 +296,7 @@ fn run_fullscreen(
     let res = (|| -> io::Result<()> {
         let mut zoom = 0i32;
         let mut frame = build_frame(info, ic, logo, zoom);
-        draw_fullscreen(&mut stdout, &frame, live, zoom)?;
+        draw_fullscreen(&mut stdout, &frame, live, zoom, true)?;
 
         let refresh_interval = Duration::from_secs(1);
         let mut last_refresh = Instant::now();
@@ -302,17 +314,17 @@ fn run_fullscreen(
                         KeyCode::Up if k.modifiers.contains(KeyModifiers::CONTROL) => {
                             zoom = (zoom + 1).min(5);
                             frame = build_frame(info, ic, logo, zoom);
-                            draw_fullscreen(&mut stdout, &frame, live, zoom)?;
+                            draw_fullscreen(&mut stdout, &frame, live, zoom, true)?;
                         }
                         KeyCode::Down if k.modifiers.contains(KeyModifiers::CONTROL) => {
                             zoom = (zoom - 1).max(-2);
                             frame = build_frame(info, ic, logo, zoom);
-                            draw_fullscreen(&mut stdout, &frame, live, zoom)?;
+                            draw_fullscreen(&mut stdout, &frame, live, zoom, true)?;
                         }
                         KeyCode::Char('0') if k.modifiers.contains(KeyModifiers::CONTROL) => {
                             zoom = 0;
                             frame = build_frame(info, ic, logo, zoom);
-                            draw_fullscreen(&mut stdout, &frame, live, zoom)?;
+                            draw_fullscreen(&mut stdout, &frame, live, zoom, true)?;
                         }
                         KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc | KeyCode::Enter => {
                             break
@@ -320,7 +332,7 @@ fn run_fullscreen(
                         KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => break,
                         _ => {}
                     },
-                    Event::Resize(_, _) => draw_fullscreen(&mut stdout, &frame, live, zoom)?,
+                    Event::Resize(_, _) => draw_fullscreen(&mut stdout, &frame, live, zoom, true)?,
                     _ => {}
                 }
             }
@@ -329,7 +341,7 @@ fn run_fullscreen(
                 info.refresh_live(sys);
                 last_refresh = Instant::now();
                 frame = build_frame(info, ic, logo, zoom);
-                draw_fullscreen(&mut stdout, &frame, live, zoom)?;
+                draw_fullscreen(&mut stdout, &frame, live, zoom, false)?;
             }
         }
         Ok(())
