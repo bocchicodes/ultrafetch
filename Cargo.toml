@@ -1,14 +1,11 @@
 [package]
 name = "ultrafetch"
-version = "v0.1-alpha"
+version = "0.2.0-alpha"
 edition = "2021"
-description = "A fast, cross-platform Rust system fetch tool with TrueColor gradients, brand-colored icons, and live fullscreen mode."
-license = "MIT"
-repository = "https://github.com/bocchicodes/ultrafetch"
 
 [dependencies]
 crossterm = "0.28"
-sysinfo = "0.32"
+sysinfo = "0.33"
 self_update = { version = "1.4", features = ["archive-tar", "archive-zip", "compression-tar-gz", "compression-zip-deflate"] }
 
 [target.'cfg(windows)'.dependencies]
