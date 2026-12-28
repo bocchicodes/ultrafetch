@@ -38,7 +38,11 @@ impl IconEngine {
 
     pub fn gpu_icon(&self, gpu: &str) -> String {
         let l = gpu.to_lowercase();
-        let (g, t, c) = if l.contains("nvidia") || l.contains("geforce") || l.contains("rtx") || l.contains("gtx") {
+        let (g, t, c) = if l.contains("nvidia")
+            || l.contains("geforce")
+            || l.contains("rtx")
+            || l.contains("gtx")
+        {
             ("󰢮", "NV ", (118, 185, 0))
         } else if l.contains("amd") || l.contains("radeon") || l.contains("ati") {
             ("󰍛", "AMD", (237, 28, 36))
@@ -60,6 +64,8 @@ impl IconEngine {
             ("INT", (0, 113, 197))
         } else if l.contains("apple") {
             ("APL", (235, 235, 235))
+        } else if l.contains("qualcomm") || l.contains("snapdragon") || l.contains("arm") {
+            ("ARM", (0, 175, 215))
         } else {
             ("CPU", (0, 220, 255))
         };
@@ -76,6 +82,10 @@ impl IconEngine {
             ("󰈺", "FSH", (255, 140, 90))
         } else if l.contains("pwsh") || l.contains("powershell") {
             ("", "PSH", (70, 150, 255))
+        } else if l.contains("nu") {
+            ("", "NU ", (70, 220, 160))
+        } else if l.contains("cmd") {
+            ("", "CMD", (180, 190, 210))
         } else {
             ("", "SH ", (180, 180, 255))
         };
@@ -92,6 +102,10 @@ impl IconEngine {
             ("󰊠", "GHS", (170, 140, 255))
         } else if l.contains("alacritty") {
             ("", "ALC", (255, 165, 60))
+        } else if l.contains("windows terminal") || l.contains("windows console") {
+            ("", "WT ", (0, 185, 255))
+        } else if l.contains("vs code") || l.contains("vscode") {
+            ("󰨞", "VSC", (0, 145, 240))
         } else {
             ("", "TRM", (120, 230, 255))
         };
