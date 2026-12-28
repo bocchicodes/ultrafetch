@@ -257,8 +257,9 @@ fn main() -> io::Result<()> {
     sys.refresh_memory();
 
     // Give sysinfo a brief window to measure real CPU delta on one-shot mode
-    std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
+std::thread::sleep(sysinfo::MINIMUM_CPU_UPDATE_INTERVAL);
     sys.refresh_cpu_usage();
+    println!("DEBUG cpu={:.1}%", sys.global_cpu_usage());
 
     let mut info = SysInfo::collect(&mut sys);
     let ic = IconEngine::new(args.ascii_icons);
