@@ -12,7 +12,6 @@ use icons::IconEngine;
 use logos::{get_logo, visible_width};
 use std::env;
 use std::io::{self, Write};
-use std::process::Command;
 use std::time::Duration;
 use sys_probe::SysInfo;
 use sysinfo::System;
@@ -25,7 +24,10 @@ struct CliArgs {
 }
 
 fn run_update() {
-    println!("Checking GitHub for updates (current: v{})...", env!("CARGO_PKG_VERSION"));
+    println!(
+        "Checking GitHub for updates (current: v{})...",
+        env!("CARGO_PKG_VERSION")
+    );
 
     let status = self_update::backends::github::Update::configure()
         .repo_owner("bocchicodes")
@@ -41,30 +43,16 @@ fn run_update() {
             println!("Updated ultrafetch to v{}!", s.version());
         }
         Ok(_) => {
-            println!("ultrafetch is already up to date (v{}).", env!("CARGO_PKG_VERSION"));
+            println!(
+                "ultrafetch is already up to date (v{}).",
+                env!("CARGO_PKG_VERSION")
+            );
         }
         Err(e) => {
             eprintln!("Update failed: {}", e);
             eprintln!("You can also download the latest release at:");
             eprintln!("  https://github.com/bocchicodes/ultrafetch/releases/latest");
         }
-    }
-}
-
-    println!("Updating ultrafetch from GitHub via Cargo...");
-    let status = Command::new("cargo")
-        .args([
-            "install",
-            "--git",
-            "https://github.com/bocchicodes/ultrafetch.git",
-            "--force",
-        ])
-        .status();
-
-    match status {
-        Ok(s) if s.success() => println!("ultrafetch updated successfully!"),
-        Ok(_) => eprintln!("Update failed. Check the output above for details."),
-        Err(e) => eprintln!("Could not run cargo ({}).", e),
     }
 }
 
@@ -92,7 +80,8 @@ fn parse_args() -> CliArgs {
             }
             "-h" | "--help" => {
                 println!(
-                    "ultrafetch v1.0.0\n\nUSAGE:\n  ultrafetch [OPTIONS]\n\nOPTIONS:\n  -f, --fullscreen    Display centered in fullscreen alternate screen\n  -l, --live          Fullscreen dashboard with 1-second live CPU/RAM refresh\n      --logo <NAME>   Force logo (arch, ubuntu, debian, fedora, linuxmint, manjaro, nixos, opensuse, kali, alpine, gentoo, freebsd, linux, macos, windows, ultrafetch)\n      --ascii-icons   Use color-coded ASCII badges instead of Nerd Font glyphs\n      --update        Update ultrafetch to the latest version from GitHub\n  -h, --help          Show this help message"
+                    "ultrafetch v{}\n\nUSAGE:\n  ultrafetch [OPTIONS]\n\nOPTIONS:\n  -f, --fullscreen    Display centered in fullscreen alternate screen\n  -l, --live          Fullscreen dashboard with 1-second live CPU/RAM refresh\n      --logo <NAME>   Force logo (arch, ubuntu, debian, fedora, linuxmint, manjaro, nixos, opensuse, kali, alpine, gentoo, freebsd, linux, macos, windows, ultrafetch)\n      --ascii-icons   Use color-coded ASCII badges instead of Nerd Font glyphs\n      --update        Update ultrafetch to the latest version from GitHub\n  -h, --help          Show this help message",
+                    env!("CARGO_PKG_VERSION")
                 );
                 std::process::exit(0);
             }
@@ -264,6 +253,8 @@ fn run_fullscreen(sys: &mut System, info: &mut SysInfo, ic: &IconEngine, logo: &
 fn main() -> io::Result<()> {
     let args = parse_args();
     let mut sys = System::new();
+    sys.refresh_cpu_all();
+    sys.refresh_memory();
     let mut info = SysInfo::collect(&mut sys);
     let ic = IconEngine::new(args.ascii_icons);
     let logo = get_logo(args.logo_override.as_deref().unwrap_or(&info.distro_id));
