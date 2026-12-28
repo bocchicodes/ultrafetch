@@ -11,11 +11,7 @@
 [![Built with Rust](https://img.shields.io/badge/built%20with-Rust-ff5573?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org/)
 [![Platforms](https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-00c8ff?style=flat-square)](https://github.com/bocchicodes/ultrafetch/releases/latest)
 
-<br />
 
-![ultrafetch demo](assets/demo.gif)
-
-</div>
 
 ---
 
