@@ -17,7 +17,7 @@ A fast, zero-dependency, cross-platform system fetch tool written in 100% Rust â
 
 Download the latest archive or `.deb` package from [GitHub Releases](https://github.com/bocchicodes/ultrafetch/releases/latest).
 
-**Windows (WinGet):**
+**Windows (WinGet) (soon approved for winget):**
 ```powershell
 winget install bocchicodes.ultrafetch
 ```
