@@ -20,6 +20,7 @@ struct CliArgs {
     fullscreen: bool,
     live: bool,
     fast: bool,
+    video: bool,
     logo_override: Option<String>,
     ascii_icons: bool,
 }
@@ -67,14 +68,15 @@ fn print_help() {
 USAGE:\n  \
   ultrafetch [OPTIONS]\n\n\
 OPTIONS:\n  \
-  -f, --fullscreen    Display centered in fullscreen alternate screen\n  \
-  -l, --live          Fullscreen dashboard with 1-second live CPU/RAM refresh\n      \
-      --fast          Skip the ~200ms CPU usage sample for instant one-shot startup\n      \
-      --logo <NAME>   Force OS logo ({logos})\n      \
-      --ascii-icons   Use color-coded ASCII badges instead of Nerd Font glyphs\n      \
-      --update        Check GitHub Releases and self-update to the latest version\n  \
-  -v, --version       Print version information\n  \
-  -h, --help          Show this help message",
+  -f, --fullscreen       Display centered in fullscreen alternate screen\n  \
+  -l, --live             Fullscreen dashboard with 1-second live CPU/RAM refresh\n  \
+  -p, --video, --privacy Hide username, hostname, and local IP for videos/screenshots\n      \
+      --fast             Skip the ~200ms CPU usage sample for instant one-shot startup\n      \
+      --logo <NAME>      Force OS logo ({logos})\n      \
+      --ascii-icons      Use color-coded ASCII badges instead of Nerd Font glyphs\n      \
+      --update           Check GitHub Releases and self-update to the latest version\n  \
+  -v, --version          Print version information\n  \
+  -h, --help             Show this help message",
         ver = env!("CARGO_PKG_VERSION"),
         logos = SUPPORTED_LOGOS.join(", ")
     );
@@ -85,6 +87,7 @@ fn parse_args() -> CliArgs {
         fullscreen: false,
         live: false,
         fast: false,
+        video: false,
         logo_override: None,
         ascii_icons: false,
     };
@@ -97,12 +100,15 @@ fn parse_args() -> CliArgs {
                 args.fullscreen = true;
                 args.live = true;
             }
+            "-p" | "--video" | "--privacy" => args.video = true,
             "--fast" => args.fast = true,
             "--ascii-icons" => args.ascii_icons = true,
             "--logo" => match it.next() {
                 Some(name) if !name.starts_with('-') => args.logo_override = Some(name),
                 _ => {
-                    eprintln!("Error: --logo requires a logo name. Run 'ultrafetch --help' for options.");
+                    eprintln!(
+                        "Error: --logo requires a logo name. Run 'ultrafetch --help' for options."
+                    );
                     std::process::exit(2);
                 }
             },
@@ -116,12 +122,33 @@ fn parse_args() -> CliArgs {
                 std::process::exit(0);
             }
             unknown => {
-                eprintln!("Unknown option: {}\nRun 'ultrafetch --help' for usage.", unknown);
+                eprintln!(
+                    "Unknown option: {}\nRun 'ultrafetch --help' for usage.",
+                    unknown
+                );
                 std::process::exit(2);
             }
         }
     }
     args
+}
+
+fn scrub_user_path(text: &str, user: &str) -> String {
+    if user.is_empty() || user == "user" {
+        return text.to_string();
+    }
+    let mut out = text.to_string();
+    for prefix in ["\\Users\\", "/Users/", "/home/"] {
+        let needle = format!("{}{}", prefix, user);
+        let replacement = format!("{}user", prefix);
+        if out.contains(&needle) {
+            out = out.replace(&needle, &replacement);
+        }
+    }
+    if out.eq_ignore_ascii_case(user) {
+        return "user".to_string();
+    }
+    out
 }
 
 fn progress_bar(pct: f64, width: usize) -> String {
@@ -142,11 +169,24 @@ fn progress_bar(pct: f64, width: usize) -> String {
     )
 }
 
-fn build_frame(info: &SysInfo, ic: &IconEngine, logo: &[String], zoom: i32) -> Vec<String> {
+fn build_frame(
+    info: &SysInfo,
+    ic: &IconEngine,
+    logo: &[String],
+    zoom: i32,
+    video: bool,
+) -> Vec<String> {
     let (acc, dim, rst) = ("\x1b[1;38;2;0;235;210m", "\x1b[38;2;130;140;160m", "\x1b[0m");
     let bar_w = (10 + zoom * 3).clamp(6, 28) as usize;
     let gap = " ".repeat((4 + zoom * 2).clamp(2, 16) as usize);
-    let sep_len = info.user_host.chars().count().max(24) + zoom.max(0) as usize * 3;
+
+    let header = if video {
+        "user@ultrafetch".to_string()
+    } else {
+        info.user_host.clone()
+    };
+
+    let sep_len = header.chars().count().max(24) + zoom.max(0) as usize * 3;
     let sep = "─".repeat(sep_len);
 
     let palette = [
@@ -163,24 +203,103 @@ fn build_frame(info: &SysInfo, ic: &IconEngine, logo: &[String], zoom: i32) -> V
     .collect::<Vec<_>>()
     .join(" ");
 
-    let cpu_str = match info.cpu_usage {
-        Some(pct) => format!("{} ({}t) [{:.1}%]", info.cpu_brand, info.cpu_cores, pct),
-        None => format!("{} ({}t)", info.cpu_brand, info.cpu_cores),
+    let mut cpu_str = format!("{} ({}t)", info.cpu_brand, info.cpu_cores);
+    if let Some(ghz) = info.cpu_freq_ghz {
+        cpu_str.push_str(&format!(" @ {:.2} GHz", ghz));
+    }
+    if let Some(pct) = info.cpu_usage {
+        cpu_str.push_str(&format!(" [{:.1}%]", pct));
+    }
+
+    let shell = if video {
+        scrub_user_path(&info.shell, &info.user)
+    } else {
+        info.shell.clone()
+    };
+    let terminal = if video {
+        scrub_user_path(&info.terminal, &info.user)
+    } else {
+        info.terminal.clone()
+    };
+    let de_wm = if video {
+        scrub_user_path(&info.de_wm, &info.user)
+    } else {
+        info.de_wm.clone()
+    };
+    let local_ip = if video {
+        format!("{}Hidden{}", dim, rst)
+    } else {
+        info.local_ip.clone()
     };
 
-    let info_lines = vec![
-        format!("\x1b[1;38;2;0;255;200m{}\x1b[0m", info.user_host),
+    let mut info_lines = vec![
+        format!("\x1b[1;38;2;0;255;200m{}\x1b[0m", header),
         format!("{}{}{}", dim, sep, rst),
-        format!("{}{}OS{}       {}", ic.os_icon(&info.distro_id), acc, rst, info.os_name),
-        format!("{}{}Kernel{}   {}", ic.render("", "KRN", (160, 175, 255)), acc, rst, info.kernel),
-        format!("{}{}Uptime{}   {}", ic.render("󰅐", "UP ", (255, 210, 90)), acc, rst, info.uptime),
-        format!("{}{}Shell{}    {}", ic.shell_icon(&info.shell), acc, rst, info.shell),
-        format!("{}{}Term{}     {}", ic.terminal_icon(&info.terminal), acc, rst, info.terminal),
-        format!("{}{}DE/WM{}    {}", ic.render("", "DE ", (210, 130, 255)), acc, rst, info.de_wm),
-        format!("{}{}CPU{}      {}", ic.cpu_icon(&info.cpu_brand), acc, rst, cpu_str),
-        format!("{}{}GPU{}      {}", ic.gpu_icon(&info.gpu), acc, rst, info.gpu),
         format!(
-            "{}{}Memory{}   {:.2} / {:.2} GiB ({:.0}%) {}",
+            "{}{}OS        {}{}",
+            ic.os_icon(&info.distro_id),
+            acc,
+            rst,
+            info.os_name
+        ),
+    ];
+
+    if let Some(ref model) = info.host_model {
+        info_lines.push(format!(
+            "{}{}Host      {}{}",
+            ic.render("󰌢", "HST", (120, 200, 255)),
+            acc,
+            rst,
+            model
+        ));
+    }
+
+    info_lines.extend([
+        format!(
+            "{}{}Kernel    {}{}",
+            ic.render("", "KRN", (160, 175, 255)),
+            acc,
+            rst,
+            info.kernel
+        ),
+        format!(
+            "{}{}Uptime    {}{}",
+            ic.render("󰅐", "UP ", (255, 210, 90)),
+            acc,
+            rst,
+            info.uptime
+        ),
+        format!("{}{}Shell     {}{}", ic.shell_icon(&shell), acc, rst, shell),
+        format!(
+            "{}{}Term      {}{}",
+            ic.terminal_icon(&terminal),
+            acc,
+            rst,
+            terminal
+        ),
+        format!(
+            "{}{}DE/WM     {}{}",
+            ic.render("", "DE ", (210, 130, 255)),
+            acc,
+            rst,
+            de_wm
+        ),
+        format!(
+            "{}{}CPU       {}{}",
+            ic.cpu_icon(&info.cpu_brand),
+            acc,
+            rst,
+            cpu_str
+        ),
+        format!(
+            "{}{}GPU       {}{}",
+            ic.gpu_icon(&info.gpu),
+            acc,
+            rst,
+            info.gpu
+        ),
+        format!(
+            "{}{}Memory    {}{:.2} / {:.2} GiB ({:.0}%) {}",
             ic.render("", "RAM", (0, 230, 160)),
             acc,
             rst,
@@ -189,8 +308,24 @@ fn build_frame(info: &SysInfo, ic: &IconEngine, logo: &[String], zoom: i32) -> V
             info.mem_pct,
             progress_bar(info.mem_pct, bar_w)
         ),
+    ]);
+
+    if info.swap_total_gib > 0.01 {
+        info_lines.push(format!(
+            "{}{}Swap      {}{:.2} / {:.2} GiB ({:.0}%) {}",
+            ic.render("󰓡", "SWP", (100, 210, 255)),
+            acc,
+            rst,
+            info.swap_used_gib,
+            info.swap_total_gib,
+            info.swap_pct,
+            progress_bar(info.swap_pct, bar_w)
+        ));
+    }
+
+    info_lines.extend([
         format!(
-            "{}{}Disk{}     {:.1} / {:.1} GiB ({:.0}%) {}",
+            "{}{}Disk      {}{:.1} / {:.1} GiB ({:.0}%) {}",
             ic.render("󰋊", "DSK", (255, 140, 80)),
             acc,
             rst,
@@ -199,9 +334,16 @@ fn build_frame(info: &SysInfo, ic: &IconEngine, logo: &[String], zoom: i32) -> V
             info.disk_pct,
             progress_bar(info.disk_pct, bar_w)
         ),
+        format!(
+            "{}{}Local IP  {}{}",
+            ic.render("󰩟", "IP ", (255, 175, 95)),
+            acc,
+            rst,
+            local_ip
+        ),
         String::new(),
         palette,
-    ];
+    ]);
 
     let logo_w = logo.iter().map(|l| visible_width(l)).max().unwrap_or(0);
     (0..logo.len().max(info_lines.len()))
@@ -210,7 +352,12 @@ fn build_frame(info: &SysInfo, ic: &IconEngine, logo: &[String], zoom: i32) -> V
                 || " ".repeat(logo_w),
                 |l| format!("{}{}", l, " ".repeat(logo_w.saturating_sub(visible_width(l)))),
             );
-            format!("  {}{}{}", left, gap, info_lines.get(i).map_or("", String::as_str))
+            format!(
+                "  {}{}{}",
+                left,
+                gap,
+                info_lines.get(i).map_or("", String::as_str)
+            )
         })
         .collect()
 }
@@ -219,6 +366,7 @@ fn draw_fullscreen(
     stdout: &mut io::Stdout,
     lines: &[String],
     live: bool,
+    video: bool,
     zoom: i32,
     full_clear: bool,
 ) -> io::Result<()> {
@@ -228,7 +376,6 @@ fn draw_fullscreen(
     let top_pad = rows.saturating_sub(lines.len() + 2) / 2;
     let left_pad = cols.saturating_sub(max_w) / 2;
 
-    // Begin synchronized update to prevent partial-frame tearing
     write!(stdout, "\x1b[?2026h")?;
 
     if full_clear {
@@ -263,18 +410,19 @@ fn draw_fullscreen(
         if y < rows.saturating_sub(1) {
             queue!(stdout, MoveTo(left_pad as u16, y as u16))?;
             if zoom >= 1 {
-                write!(stdout, "{}", line)?;
+                let pad = max_w.saturating_sub(visible_width(line));
+                write!(stdout, "{}{}", line, " ".repeat(pad))?;
             } else {
-                // Erase trailing leftover characters if a value gets shorter
                 write!(stdout, "{}\x1b[K", line)?;
             }
         }
     }
 
     let mode = if live { "LIVE" } else { "FULLSCREEN" };
+    let privacy_tag = if video { " • PRIVACY" } else { "" };
     let footer = format!(
-        " ULTRAFETCH {} • Zoom {:+} • [Ctrl+↑/↓] Resize • [Ctrl+0] Reset • [q/Esc] Exit ",
-        mode, zoom
+        " ULTRAFETCH {}{} • Zoom {:+} • [Ctrl+↑/↓] Resize • [Ctrl+0] Reset • [q/Esc] Exit ",
+        mode, privacy_tag, zoom
     );
     let footer_x = cols.saturating_sub(visible_width(&footer)) / 2;
     queue!(stdout, MoveTo(footer_x as u16, rows.saturating_sub(1) as u16))?;
@@ -288,6 +436,7 @@ fn run_fullscreen(
     ic: &IconEngine,
     logo: &[String],
     live: bool,
+    video: bool,
 ) -> io::Result<()> {
     let mut stdout = io::stdout();
     terminal::enable_raw_mode()?;
@@ -295,8 +444,9 @@ fn run_fullscreen(
 
     let res = (|| -> io::Result<()> {
         let mut zoom = 0i32;
-        let mut frame = build_frame(info, ic, logo, zoom);
-        draw_fullscreen(&mut stdout, &frame, live, zoom, true)?;
+        let mut frame = build_frame(info, ic, logo, zoom, video);
+        let mut prev_max_w = frame.iter().map(|l| visible_width(l)).max().unwrap_or(0);
+        draw_fullscreen(&mut stdout, &frame, live, video, zoom, true)?;
 
         let refresh_interval = Duration::from_secs(1);
         let mut last_refresh = Instant::now();
@@ -313,18 +463,24 @@ fn run_fullscreen(
                     Event::Key(k) if k.kind == KeyEventKind::Press => match k.code {
                         KeyCode::Up if k.modifiers.contains(KeyModifiers::CONTROL) => {
                             zoom = (zoom + 1).min(5);
-                            frame = build_frame(info, ic, logo, zoom);
-                            draw_fullscreen(&mut stdout, &frame, live, zoom, true)?;
+                            frame = build_frame(info, ic, logo, zoom, video);
+                            prev_max_w =
+                                frame.iter().map(|l| visible_width(l)).max().unwrap_or(0);
+                            draw_fullscreen(&mut stdout, &frame, live, video, zoom, true)?;
                         }
                         KeyCode::Down if k.modifiers.contains(KeyModifiers::CONTROL) => {
                             zoom = (zoom - 1).max(-2);
-                            frame = build_frame(info, ic, logo, zoom);
-                            draw_fullscreen(&mut stdout, &frame, live, zoom, true)?;
+                            frame = build_frame(info, ic, logo, zoom, video);
+                            prev_max_w =
+                                frame.iter().map(|l| visible_width(l)).max().unwrap_or(0);
+                            draw_fullscreen(&mut stdout, &frame, live, video, zoom, true)?;
                         }
                         KeyCode::Char('0') if k.modifiers.contains(KeyModifiers::CONTROL) => {
                             zoom = 0;
-                            frame = build_frame(info, ic, logo, zoom);
-                            draw_fullscreen(&mut stdout, &frame, live, zoom, true)?;
+                            frame = build_frame(info, ic, logo, zoom, video);
+                            prev_max_w =
+                                frame.iter().map(|l| visible_width(l)).max().unwrap_or(0);
+                            draw_fullscreen(&mut stdout, &frame, live, video, zoom, true)?;
                         }
                         KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc | KeyCode::Enter => {
                             break
@@ -332,7 +488,9 @@ fn run_fullscreen(
                         KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => break,
                         _ => {}
                     },
-                    Event::Resize(_, _) => draw_fullscreen(&mut stdout, &frame, live, zoom, true)?,
+                    Event::Resize(_, _) => {
+                        draw_fullscreen(&mut stdout, &frame, live, video, zoom, true)?
+                    }
                     _ => {}
                 }
             }
@@ -340,8 +498,18 @@ fn run_fullscreen(
             if live && last_refresh.elapsed() >= refresh_interval {
                 info.refresh_live(sys);
                 last_refresh = Instant::now();
-                frame = build_frame(info, ic, logo, zoom);
-                draw_fullscreen(&mut stdout, &frame, live, zoom, false)?;
+                frame = build_frame(info, ic, logo, zoom, video);
+                let new_max_w = frame.iter().map(|l| visible_width(l)).max().unwrap_or(0);
+                let width_changed_while_zoomed = zoom >= 1 && new_max_w != prev_max_w;
+                prev_max_w = new_max_w;
+                draw_fullscreen(
+                    &mut stdout,
+                    &frame,
+                    live,
+                    video,
+                    zoom,
+                    width_changed_while_zoomed,
+                )?;
             }
         }
         Ok(())
@@ -361,10 +529,10 @@ fn main() -> io::Result<()> {
     let logo = get_logo(args.logo_override.as_deref().unwrap_or(&info.distro_id));
 
     if args.fullscreen {
-        run_fullscreen(&mut sys, &mut info, &ic, &logo, args.live)?;
+        run_fullscreen(&mut sys, &mut info, &ic, &logo, args.live, args.video)?;
     } else {
         println!();
-        for line in build_frame(&info, &ic, &logo, 0) {
+        for line in build_frame(&info, &ic, &logo, 0, args.video) {
             println!("{}", line);
         }
         println!();
