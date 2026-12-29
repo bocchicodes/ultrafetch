@@ -53,10 +53,16 @@ fn run_update() -> i32 {
             if lower.contains("permission") || lower.contains("access is denied") {
                 eprintln!("Hint: If installed via a package manager, update using:");
                 eprintln!("  • Windows (WinGet): winget upgrade bocchicodes.ultrafetch");
-                eprintln!("  • Debian / Ubuntu:  sudo apt install ./ultrafetch_<version>_amd64.deb");
-                eprintln!("  • Fedora / RHEL:    sudo dnf install ./ultrafetch-<version>-1.x86_64.rpm");
+                eprintln!(
+                    "  • Debian / Ubuntu:  sudo apt install ./ultrafetch_<version>_amd64.deb"
+                );
+                eprintln!(
+                    "  • Fedora / RHEL:    sudo dnf install ./ultrafetch-<version>-1.x86_64.rpm"
+                );
             }
-            eprintln!("Manual downloads: https://github.com/bocchicodes/ultrafetch/releases/latest");
+            eprintln!(
+                "Manual downloads: https://github.com/bocchicodes/ultrafetch/releases/latest"
+            );
             1
         }
     }
@@ -71,7 +77,7 @@ OPTIONS:\n  \
   -f, --fullscreen       Display centered in fullscreen alternate screen\n  \
   -l, --live             Fullscreen dashboard with 1-second live CPU/RAM refresh\n  \
   -p, --video, --privacy Hide username, hostname, and local IP for videos/screenshots\n      \
-      --fast             Skip the ~200ms CPU usage sample for instant one-shot startup\n      \
+      --fast             Skip the ~180ms CPU usage sample for instant one-shot startup\n      \
       --logo <NAME>      Force OS logo ({logos})\n      \
       --ascii-icons      Use color-coded ASCII badges instead of Nerd Font glyphs\n      \
       --update           Check GitHub Releases and self-update to the latest version\n  \
@@ -176,7 +182,11 @@ fn build_frame(
     zoom: i32,
     video: bool,
 ) -> Vec<String> {
-    let (acc, dim, rst) = ("\x1b[1;38;2;0;235;210m", "\x1b[38;2;130;140;160m", "\x1b[0m");
+    let (acc, dim, rst) = (
+        "\x1b[1;38;2;0;235;210m",
+        "\x1b[38;2;130;140;160m",
+        "\x1b[0m",
+    );
     let bar_w = (10 + zoom * 3).clamp(6, 28) as usize;
     let gap = " ".repeat((4 + zoom * 2).clamp(2, 16) as usize);
 
@@ -185,9 +195,7 @@ fn build_frame(
     } else {
         info.user_host.clone()
     };
-
-    let sep_len = header.chars().count().max(24) + zoom.max(0) as usize * 3;
-    let sep = "─".repeat(sep_len);
+    let sep = "─".repeat(header.chars().count().max(32) + zoom.max(0) as usize * 3);
 
     let palette = [
         (255, 85, 115),
@@ -203,7 +211,11 @@ fn build_frame(
     .collect::<Vec<_>>()
     .join(" ");
 
-    let mut cpu_str = format!("{} ({}t)", info.cpu_brand, info.cpu_cores);
+    let core_label = match info.cpu_physical_cores {
+        Some(phys) => format!("{}c/{}t", phys, info.cpu_logical_cores),
+        None => format!("{}t", info.cpu_logical_cores),
+    };
+    let mut cpu_str = format!("{} ({})", info.cpu_brand, core_label);
     if let Some(ghz) = info.cpu_freq_ghz {
         cpu_str.push_str(&format!(" @ {:.2} GHz", ghz));
     }
@@ -242,6 +254,13 @@ fn build_frame(
             rst,
             info.os_name
         ),
+        format!(
+            "{}{}Arch      {}{}",
+            ic.render("󰘚", "ARC", (110, 210, 255)),
+            acc,
+            rst,
+            info.arch
+        ),
     ];
 
     if let Some(ref model) = info.host_model {
@@ -253,62 +272,111 @@ fn build_frame(
             model
         ));
     }
+    if let Some(ref bios) = info.bios_info {
+        info_lines.push(format!(
+            "{}{}BIOS      {}{}",
+            ic.render("󰍛", "BIO", (150, 170, 220)),
+            acc,
+            rst,
+            bios
+        ));
+    }
 
-    info_lines.extend([
-        format!(
-            "{}{}Kernel    {}{}",
-            ic.render("", "KRN", (160, 175, 255)),
+    info_lines.push(format!(
+        "{}{}Kernel    {}{}",
+        ic.render("", "KRN", (160, 175, 255)),
+        acc,
+        rst,
+        info.kernel
+    ));
+    info_lines.push(format!(
+        "{}{}Uptime    {}{}",
+        ic.render("󰅐", "UP ", (255, 210, 90)),
+        acc,
+        rst,
+        info.uptime
+    ));
+
+    if let Some(ref pkg) = info.packages {
+        info_lines.push(format!(
+            "{}{}Packages  {}{}",
+            ic.render("󰏖", "PKG", (255, 180, 90)),
             acc,
             rst,
-            info.kernel
-        ),
-        format!(
-            "{}{}Uptime    {}{}",
-            ic.render("󰅐", "UP ", (255, 210, 90)),
+            pkg
+        ));
+    }
+    info_lines.push(format!(
+        "{}{}Shell     {}{}",
+        ic.shell_icon(&shell),
+        acc,
+        rst,
+        shell
+    ));
+    info_lines.push(format!(
+        "{}{}Term      {}{}",
+        ic.terminal_icon(&terminal),
+        acc,
+        rst,
+        terminal
+    ));
+    info_lines.push(format!(
+        "{}{}DE/WM     {}{}",
+        ic.render("", "DE ", (210, 130, 255)),
+        acc,
+        rst,
+        de_wm
+    ));
+    if let Some(ref theme) = info.theme {
+        info_lines.push(format!(
+            "{}{}Theme     {}{}",
+            ic.render("󰏘", "THM", (240, 140, 215)),
             acc,
             rst,
-            info.uptime
-        ),
-        format!("{}{}Shell     {}{}", ic.shell_icon(&shell), acc, rst, shell),
-        format!(
-            "{}{}Term      {}{}",
-            ic.terminal_icon(&terminal),
+            theme
+        ));
+    }
+    if let Some(ref disp) = info.display {
+        info_lines.push(format!(
+            "{}{}Display   {}{}",
+            ic.render("󰍹", "DSP", (125, 215, 255)),
             acc,
             rst,
-            terminal
-        ),
-        format!(
-            "{}{}DE/WM     {}{}",
-            ic.render("", "DE ", (210, 130, 255)),
-            acc,
-            rst,
-            de_wm
-        ),
-        format!(
-            "{}{}CPU       {}{}",
-            ic.cpu_icon(&info.cpu_brand),
-            acc,
-            rst,
-            cpu_str
-        ),
-        format!(
-            "{}{}GPU       {}{}",
-            ic.gpu_icon(&info.gpu),
-            acc,
-            rst,
-            info.gpu
-        ),
-        format!(
-            "{}{}Memory    {}{:.2} / {:.2} GiB ({:.0}%) {}",
-            ic.render("", "RAM", (0, 230, 160)),
-            acc,
-            rst,
-            info.mem_used_gib,
-            info.mem_total_gib,
-            info.mem_pct,
-            progress_bar(info.mem_pct, bar_w)
-        ),
-    ]);
+            disp
+        ));
+    }
+
+    info_lines.push(format!(
+        "{}{}CPU       {}{}",
+        ic.cpu_icon(&info.cpu_brand),
+        acc,
+        rst,
+        cpu_str
+    ));
+    info_lines.push(format!(
+        "{}{}GPU       {}{}",
+        ic.gpu_icon(&info.gpu),
+        acc,
+        rst,
+        info.gpu
+    ));
+    info_lines.push(format!(
+        "{}{}Memory    {}{:.2} / {:.2} GiB ({:.0}%) {}",
+        ic.render("", "RAM", (0, 230, 160)),
+        acc,
+        rst,
+        info.mem_used_gib,
+        info.mem_total_gib,
+        info.mem_pct,
+        progress_bar(info.mem_pct, bar_w)
+    ));
+    info_lines.push(format!(
+        "{}{}Mem Free  {}{:.2} GiB available",
+        ic.render("󰾆", "AVL", (80, 220, 185)),
+        acc,
+        rst,
+        info.mem_avail_gib
+    ));
 
     if info.swap_total_gib > 0.01 {
         info_lines.push(format!(
@@ -323,35 +391,88 @@ fn build_frame(
         ));
     }
 
-    info_lines.extend([
-        format!(
-            "{}{}Disk      {}{:.1} / {:.1} GiB ({:.0}%) {}",
-            ic.render("󰋊", "DSK", (255, 140, 80)),
+    let disk_tag = if info.disk.fs_type.is_empty() {
+        format!("[{}]", info.disk.mount)
+    } else {
+        format!("[{} {}]", info.disk.mount, info.disk.fs_type)
+    };
+    info_lines.push(format!(
+        "{}{}Disk      {}{:.1} / {:.1} GiB ({:.0}%) {} {}",
+        ic.render("󰋊", "DSK", (255, 140, 80)),
+        acc,
+        rst,
+        info.disk.used_gib,
+        info.disk.total_gib,
+        info.disk.pct,
+        disk_tag,
+        progress_bar(info.disk.pct, bar_w)
+    ));
+    if info.disk.total_drives > 1 {
+        info_lines.push(format!(
+            "{}{}Storage   {}{} drives ({:.1} GiB total)",
+            ic.render("󰋊", "STR", (235, 165, 100)),
             acc,
             rst,
-            info.disk_used_gib,
-            info.disk_total_gib,
-            info.disk_pct,
-            progress_bar(info.disk_pct, bar_w)
-        ),
-        format!(
-            "{}{}Local IP  {}{}",
-            ic.render("󰩟", "IP ", (255, 175, 95)),
+            info.disk.total_drives,
+            info.disk.combined_total_gib
+        ));
+    }
+    if let Some(ref bat) = info.battery {
+        info_lines.push(format!(
+            "{}{}Battery   {}{}",
+            ic.render("󰁹", "BAT", (120, 240, 140)),
             acc,
             rst,
-            local_ip
-        ),
-        String::new(),
-        palette,
-    ]);
+            bat
+        ));
+    }
+    if let Some(ref loc) = info.locale {
+        info_lines.push(format!(
+            "{}{}Locale    {}{}",
+            ic.render("󰗊", "LOC", (165, 195, 255)),
+            acc,
+            rst,
+            loc
+        ));
+    }
+    if let Some(ref tz) = info.timezone {
+        info_lines.push(format!(
+            "{}{}Timezone  {}{}",
+            ic.render("󰥔", "TZ ", (180, 185, 225)),
+            acc,
+            rst,
+            tz
+        ));
+    }
+    info_lines.push(format!(
+        "{}{}Local IP  {}{}",
+        ic.render("󰩟", "IP ", (255, 175, 95)),
+        acc,
+        rst,
+        local_ip
+    ));
+    info_lines.push(String::new());
+    info_lines.push(palette);
 
     let logo_w = logo.iter().map(|l| visible_width(l)).max().unwrap_or(0);
-    (0..logo.len().max(info_lines.len()))
+    let total_rows = logo.len().max(info_lines.len());
+    let logo_top_pad = total_rows.saturating_sub(logo.len()) / 2;
+
+    (0..total_rows)
         .map(|i| {
-            let left = logo.get(i).map_or_else(
-                || " ".repeat(logo_w),
-                |l| format!("{}{}", l, " ".repeat(logo_w.saturating_sub(visible_width(l)))),
-            );
+            let left = i
+                .checked_sub(logo_top_pad)
+                .and_then(|li| logo.get(li))
+                .map_or_else(
+                    || " ".repeat(logo_w),
+                    |l| {
+                        format!(
+                            "{}{}",
+                            l,
+                            " ".repeat(logo_w.saturating_sub(visible_width(l)))
+                        )
+                    },
+                );
             format!(
                 "  {}{}{}",
                 left,
@@ -377,14 +498,16 @@ fn draw_fullscreen(
     let left_pad = cols.saturating_sub(max_w) / 2;
 
     write!(stdout, "\x1b[?2026h")?;
-
     if full_clear {
         queue!(stdout, Clear(ClearType::All))?;
     }
 
     if zoom >= 1 && left_pad >= 2 && top_pad >= 1 {
         let box_w = (max_w + zoom.min(4) as usize * 2).min(cols.saturating_sub(2));
-        let (bx, by) = (cols.saturating_sub(box_w + 2) / 2, top_pad.saturating_sub(1));
+        let (bx, by) = (
+            cols.saturating_sub(box_w + 2) / 2,
+            top_pad.saturating_sub(1),
+        );
         let bc = "\x1b[38;2;0;220;200m";
 
         queue!(stdout, MoveTo(bx as u16, by as u16))?;
@@ -425,7 +548,10 @@ fn draw_fullscreen(
         mode, privacy_tag, zoom
     );
     let footer_x = cols.saturating_sub(visible_width(&footer)) / 2;
-    queue!(stdout, MoveTo(footer_x as u16, rows.saturating_sub(1) as u16))?;
+    queue!(
+        stdout,
+        MoveTo(footer_x as u16, rows.saturating_sub(1) as u16)
+    )?;
     write!(stdout, "\x1b[38;2;120;130;150m{}\x1b[0m\x1b[?2026l", footer)?;
     stdout.flush()
 }
@@ -464,22 +590,19 @@ fn run_fullscreen(
                         KeyCode::Up if k.modifiers.contains(KeyModifiers::CONTROL) => {
                             zoom = (zoom + 1).min(5);
                             frame = build_frame(info, ic, logo, zoom, video);
-                            prev_max_w =
-                                frame.iter().map(|l| visible_width(l)).max().unwrap_or(0);
+                            prev_max_w = frame.iter().map(|l| visible_width(l)).max().unwrap_or(0);
                             draw_fullscreen(&mut stdout, &frame, live, video, zoom, true)?;
                         }
                         KeyCode::Down if k.modifiers.contains(KeyModifiers::CONTROL) => {
                             zoom = (zoom - 1).max(-2);
                             frame = build_frame(info, ic, logo, zoom, video);
-                            prev_max_w =
-                                frame.iter().map(|l| visible_width(l)).max().unwrap_or(0);
+                            prev_max_w = frame.iter().map(|l| visible_width(l)).max().unwrap_or(0);
                             draw_fullscreen(&mut stdout, &frame, live, video, zoom, true)?;
                         }
                         KeyCode::Char('0') if k.modifiers.contains(KeyModifiers::CONTROL) => {
                             zoom = 0;
                             frame = build_frame(info, ic, logo, zoom, video);
-                            prev_max_w =
-                                frame.iter().map(|l| visible_width(l)).max().unwrap_or(0);
+                            prev_max_w = frame.iter().map(|l| visible_width(l)).max().unwrap_or(0);
                             draw_fullscreen(&mut stdout, &frame, live, video, zoom, true)?;
                         }
                         KeyCode::Char('q') | KeyCode::Char('Q') | KeyCode::Esc | KeyCode::Enter => {
@@ -539,3 +662,4 @@ fn main() -> io::Result<()> {
     }
     Ok(())
 }
+
