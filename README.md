@@ -127,6 +127,19 @@ Download the archive or native package matching your OS and CPU architecture fro
 - **Linux (`x86_64` / `aarch64`)**: `.tar.gz` archive, `.deb` package, and `.rpm` package
 - **macOS (`x86_64` / `aarch64`)**: `.tar.gz` archive
 
+#### Windows (PowerShell Installer)
+Run this in PowerShell on 64-bit Windows 10/11 to download the latest release, install `ultrafetch.exe` to `%LOCALAPPDATA%\Programs\ultrafetch`, and add that folder to your user `PATH` (no Administrator rights needed):
+```powershell
+irm https://raw.githubusercontent.com/bocchicodes/ultrafetch/main/install.ps1 | iex
+```
+Or download `install.ps1` from this repository and run it with optional arguments:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install.ps1
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -Version v0.5.0-beta
+powershell -ExecutionPolicy Bypass -File .\install.ps1 -InstallDir C:\Tools\ultrafetch
+```
+Restart your terminal after the installer finishes, then run `ultrafetch --version`.
+
 #### Windows (Manual Archive)
 1. Download the Windows `.zip` from GitHub Releases and extract `ultrafetch.exe`.
 2. Move `ultrafetch.exe` into a folder on your `PATH` (for example, `C:\Users\<you>\bin` or `%USERPROFILE%\.cargo\bin`).
@@ -501,6 +514,7 @@ Open an issue on [GitHub Issues](https://github.com/bocchicodes/ultrafetch/issue
 ultrafetch/
 ├── Cargo.toml          # Crate manifest, version, and minimal dependencies
 ├── Cargo.lock          # Reproducible dependency lockfile
+├── install.ps1         # PowerShell installer for 64-bit Windows
 ├── assets/
 │   └── demo-beta.gif   # Animated README preview
 └── src/
