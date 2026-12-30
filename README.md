@@ -111,7 +111,7 @@ Every field below is collected natively with zero external CLI wrappers wherever
 | **Battery** | `82% [Charging]` | Native Win32 FFI `GetSystemPowerStatus` (`kernel32.dll`, hidden on desktops) | `/sys/class/power_supply/BAT*/{capacity,status}` | `pmset -g batt` | Static |
 | **Locale** | `it-IT`, `en_US.UTF-8` | Registry `Control Panel\International` (`LocaleName`) | `LC_ALL`, `LC_CTYPE`, `LANG` | `LC_ALL`, `LC_CTYPE`, `LANG` | Static |
 | **Timezone** | `W. Europe Standard Time`, `Europe/Rome` | `TZ` or Registry `TimeZoneInformation` (`TimeZoneKeyName`) | `TZ` or `/etc/timezone` | `TZ` | Static |
-| **Local IP** | `192.168.1.104` (or `Hidden` in `--video`) | Non-blocking UDP route socket (`8.8.8.8:80`) | Non-blocking UDP route socket (`8.8.8.8:80`) | Non-blocking UDP route socket (`8.8.8.8:80`) | Static |
+| **Local IP** | `192.1.1.1` (or `Hidden` in `--video`) | Non-blocking UDP route socket (`8.8.8.8:80`) | Non-blocking UDP route socket (`8.8.8.8:80`) | Non-blocking UDP route socket (`8.8.8.8:80`) | Static |
 | **Palette** | 7-color TrueColor swatch strip | ANSI 24-bit RGB blocks | ANSI 24-bit RGB blocks | ANSI 24-bit RGB blocks | Static |
 
 ---
@@ -514,8 +514,7 @@ ultrafetch/
 ├── Cargo.toml          # Crate manifest, version, and minimal dependencies
 ├── Cargo.lock          # Reproducible dependency lockfile
 ├── install.ps1         # PowerShell installer for 64-bit Windows
-├── assets/
-│   └── demo-beta.gif   # Animated README preview
+├── demo-beta.gif       # Animated README preview
 └── src/
     ├── main.rs         # CLI parser, layout engine, progress bars, fullscreen & live TUI loop, self-updater
     ├── sys_probe.rs    # Parallel scoped-thread system telemetry probes & unit tests
