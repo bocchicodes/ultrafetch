@@ -7,7 +7,6 @@
 [![Release](https://img.shields.io/github/v/release/bocchicodes/ultrafetch?include_prereleases&style=flat-square&color=00ebd2)](https://github.com/bocchicodes/ultrafetch/releases)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-1f6feb?style=flat-square)](#installation)
 [![Language](https://img.shields.io/badge/language-Rust-d97706?style=flat-square)](https://www.rust-lang.org/)
-[![Status](https://img.shields.io/badge/status-v0.5.0--beta-00c8a0?style=flat-square)](#beta-release-notes-v050-beta)
 
 <br />
 
